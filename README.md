@@ -40,19 +40,40 @@ through the real scout pipeline, so the full flow runs anywhere.
 
 ## Run it live
 
+Verified live 2026-12-15 against api.monid.ai: discover/inspect are
+free, the wired signal endpoints (`sft /free/reddit/search`,
+`sft /free/linkedin/search`) are $0/call, and a full
+"find gym equipment buyers this week" run returned real Reddit demand
+posts plus real LinkedIn purchasing managers at gym-equipment
+suppliers, honestly tiered needs-verification (no same-page email
+evidence yet — the list is never padded). Total spend: $0.00 of the
+$1 free credit.
+
 1. Create a Monid account, add an API key from the dashboard
    (new accounts get $1 free credit, no card).
-2. Create a Keiki account, add an iMessage line to your agent, and point
-   its turn dispatch URL at your deployment of `src/server.py`
-   (`POST /keiki/turn`), or host the agent on Keiki and give it the
-   Monid tool.
-3. Set env vars (see `.env.example`): `MONID_API_KEY`,
-   `MONID_MAX_COST` (per-run cap, default $0.05), `PORT`.
+2. Set env vars (see `.env.example`): `MONID_API_KEY`,
+   `MONID_MAX_COST` (per-endpoint price cap, default $0.01 — pricier
+   endpoints are refused before running), `KEIKI_API_KEY`, `PORT`.
 
 ```bash
 cd src
-MONID_API_KEY=... python3 server.py
+set -a; . ../.env; set +a
+python3 agent.py "find gym equipment buyers this week"   # live signals
+python3 server.py                                        # webhook
 ```
+
+3. Attach Monid to the Keiki agent (needs an unlocked Keiki
+   workspace; sandbox orgs get `403 {"code":"sandbox"}` — request
+   access in the dashboard first):
+
+```bash
+python3 keiki_deploy.py   # Monid MCP connection + scout prompt
+```
+
+   Alternatively run the external harness: expose `server.py` over
+   public HTTPS (e.g. a free Cloudflare Tunnel / ngrok for the demo,
+   or any small VPS for production) and point the agent's dispatch
+   URL at `POST /keiki/turn`.
 
 ## How it works
 
@@ -74,8 +95,11 @@ iMessage ◀── Keiki reply ◀── research cards ◀───────
   team dedup registry, five-minute qualification, decision-maker tiering
   by company size, A/B contact-evidence tiers (never guessed emails),
   deal-potential rubric, three-table hard filter.
-- `src/monid_client.py` — Monid discover/inspect/run per grid cell with a
-  per-run cost cap; fictional-candidate mock when no key is set.
+- `src/monid_client.py` — Monid discover/inspect/run with a price cap
+  checked before every run; free Reddit + LinkedIn signal endpoints
+  wired; fictional-candidate mock when no key is set.
+- `src/keiki_deploy.py` — attaches Monid (MCP) + the scout system
+  prompt to the Keiki agent via partner deployments.
 - `src/server.py` — stdlib webhook server for Keiki turns.
   Add Keiki's documented signature verification before production use.
 
